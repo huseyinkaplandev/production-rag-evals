@@ -1,0 +1,36 @@
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+
+from app.models import DocumentIn, QueryIn, QueryOut
+from app.service import RagService
+
+app = FastAPI(
+    title="Production RAG & Evals Reference",
+    version="0.1.0",
+    description="Hybrid retrieval, grounded answers, citations, and offline evaluation.",
+)
+service = RagService()
+
+
+@app.get("/", include_in_schema=False)
+def demo() -> FileResponse:
+    return FileResponse(Path(__file__).parents[1] / "demo" / "index.html")
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/documents", status_code=201)
+def ingest(document: DocumentIn) -> dict[str, int | str]:
+    chunk_count = service.ingest(document.id, document.title, document.text)
+    return {"document_id": document.id, "chunks": chunk_count}
+
+
+@app.post("/query", response_model=QueryOut)
+def query(payload: QueryIn) -> QueryOut:
+    return service.answer(payload.question, payload.top_k)
+

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Production RAG & Evals Reference</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+      body { margin: 0; background: #07111f; color: #e6edf7; }
+      main { max-width: 760px; margin: 0 auto; padding: 64px 24px; }
+      h1 { font-size: clamp(2rem, 6vw, 4rem); margin: 0 0 12px; }
+      p { color: #9fb0c6; line-height: 1.6; }
+      section { margin-top: 28px; padding: 22px; border: 1px solid #24354a; border-radius: 14px; background: #0d1a2a; }
+      label { display: block; margin: 12px 0 6px; color: #c9d8ea; }
+      input, textarea { box-sizing: border-box; width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #314862; background: #07111f; color: white; }
+      button { margin-top: 14px; padding: 11px 16px; border: 0; border-radius: 8px; background: #38bdf8; color: #062236; font-weight: 700; cursor: pointer; }
+      pre { white-space: pre-wrap; color: #bfdbfe; }
+      .pill { display: inline-block; padding: 5px 9px; margin-right: 6px; border: 1px solid #285270; border-radius: 999px; color: #7dd3fc; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div><span class="pill">Hybrid retrieval</span><span class="pill">RRF</span><span class="pill">Offline evals</span></div>
+      <h1>RAG that can say “I don’t know.”</h1>
+      <p>Deterministic reference for ingestion, hybrid search, citations, abstention, tests, and evaluation.</p>
+      <section>
+        <label for="text">Document</label>
+        <textarea id="text" rows="5">Enterprise backups are encrypted and retained for 30 days. Restore tests run every quarter.</textarea>
+        <button id="ingest">Ingest</button>
+        <label for="question">Question</label>
+        <input id="question" value="How long are enterprise backups retained?" />
+        <button id="query">Query</button>
+        <pre id="output">Run the API locally, then test retrieval here.</pre>
+      </section>
+    </main>
+    <script>
+      const output = document.querySelector("#output");
+      document.querySelector("#ingest").onclick = async () => {
+        const response = await fetch("/documents", {
+          method: "POST", headers: {"content-type": "application/json"},
+          body: JSON.stringify({id: "demo", title: "Demo handbook", text: document.querySelector("#text").value})
+        });
+        output.textContent = JSON.stringify(await response.json(), null, 2);
+      };
+      document.querySelector("#query").onclick = async () => {
+        const response = await fetch("/query", {
+          method: "POST", headers: {"content-type": "application/json"},
+          body: JSON.stringify({question: document.querySelector("#question").value, top_k: 3})
+        });
+        output.textContent = JSON.stringify(await response.json(), null, 2);
+      };
+    </script>
+  </body>
+</html>
+
