@@ -1,5 +1,8 @@
 # Production RAG & Evals Reference
 
+**[Try it live →](https://production-rag-evals.vercel.app)** — ask the seeded corpus a question and
+watch it cite its sources, then ask it something outside the corpus and watch it abstain.
+
 Small, runnable reference for an LLM application retrieval layer: document ingestion,
 overlapping chunks, deterministic embeddings, lexical search, Reciprocal Rank Fusion,
 citations, abstention, offline evaluation, tests, CI, and Docker.
