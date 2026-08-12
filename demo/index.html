@@ -3,53 +3,434 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Production RAG & Evals Reference</title>
+    <title>Production RAG and Evals Reference</title>
+    <meta
+      name="description"
+      content="A hybrid retrieval reference that cites its sources and abstains when the corpus does not support an answer."
+    />
+    <meta property="og:title" content="RAG that can say I do not know" />
+    <meta
+      property="og:description"
+      content="Hybrid retrieval with reciprocal rank fusion, citations, abstention and offline evaluation."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <style>
-      :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
-      body { margin: 0; background: #07111f; color: #e6edf7; }
-      main { max-width: 760px; margin: 0 auto; padding: 64px 24px; }
-      h1 { font-size: clamp(2rem, 6vw, 4rem); margin: 0 0 12px; }
-      p { color: #9fb0c6; line-height: 1.6; }
-      section { margin-top: 28px; padding: 22px; border: 1px solid #24354a; border-radius: 14px; background: #0d1a2a; }
-      label { display: block; margin: 12px 0 6px; color: #c9d8ea; }
-      input, textarea { box-sizing: border-box; width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #314862; background: #07111f; color: white; }
-      button { margin-top: 14px; padding: 11px 16px; border: 0; border-radius: 8px; background: #38bdf8; color: #062236; font-weight: 700; cursor: pointer; }
-      pre { white-space: pre-wrap; color: #bfdbfe; }
-      .pill { display: inline-block; padding: 5px 9px; margin-right: 6px; border: 1px solid #285270; border-radius: 999px; color: #7dd3fc; }
+      :root {
+        color-scheme: dark;
+        --surface-0: #000000;
+        --surface-1: #181818;
+        --surface-2: #1f1f1f;
+        --surface-3: #272727;
+        --line: #313131;
+        --ink: #ffffff;
+        --ink-muted: #9b9b9b;
+        --ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --font: "Geist", system-ui, sans-serif;
+        --mono: "Geist Mono", ui-monospace, monospace;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--surface-0);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 24px;
+      }
+
+      main { max-width: 760px; margin: 0 auto; padding: 80px 16px 96px; }
+
+      .eyebrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--ink-muted);
+      }
+
+      .pill {
+        border: 1px solid var(--line);
+        border-radius: 9999px;
+        padding: 4px 12px;
+      }
+
+      h1 {
+        margin: 24px 0 0;
+        max-width: 680px;
+        font-size: 48px;
+        line-height: 1.05;
+        font-weight: 600;
+        text-wrap: balance;
+        background-image: linear-gradient(to right, #ffffff, #9b9b9b);
+        background-clip: text;
+        -webkit-background-clip: text;
+        color: transparent;
+      }
+
+      .lede {
+        margin: 16px 0 0;
+        max-width: 680px;
+        font-size: 18px;
+        line-height: 28px;
+        color: var(--ink-muted);
+        text-wrap: pretty;
+      }
+
+      section {
+        margin-top: 48px;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: var(--surface-1);
+      }
+
+      h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+
+      .hint {
+        margin: 8px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--ink-muted);
+        text-wrap: pretty;
+      }
+
+      .questions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+      .chip, button {
+        font-family: var(--font);
+        cursor: pointer;
+        transition:
+          background-color 700ms var(--ease),
+          border-color 700ms var(--ease),
+          transform 700ms var(--ease),
+          color 700ms var(--ease);
+      }
+
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-2);
+        color: var(--ink);
+        padding: 8px 12px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .chip:hover { background: var(--surface-3); }
+      .chip:active { transform: scale(0.98); }
+      .chip[data-abstain="true"] { color: var(--ink-muted); }
+
+      label {
+        display: block;
+        margin: 24px 0 8px;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--ink-muted);
+      }
+
+      input {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-0);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 24px;
+      }
+
+      input:focus-visible, .chip:focus-visible, button:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      button.primary {
+        margin-top: 16px;
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--ink);
+        color: #000000;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+
+      button.primary:hover { background: var(--ink-muted); }
+      button.primary:active { transform: scale(0.98); }
+      button.primary[disabled] { opacity: 0.6; cursor: default; }
+
+      .verdict {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 24px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      .dot { width: 8px; height: 8px; border-radius: 9999px; }
+      .dot.grounded { background: #34d399; }
+      .dot.abstained { background: #fbbf24; }
+
+      .answer { margin: 16px 0 0; font-size: 18px; line-height: 28px; text-wrap: pretty; }
+
+      .citation {
+        margin-top: 8px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-2);
+      }
+
+      .citation-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .citation-score { font-family: var(--mono); color: var(--ink-muted); }
+
+      .citation-text {
+        margin: 8px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--ink-muted);
+        text-wrap: pretty;
+      }
+
+      .skeleton {
+        height: 20px;
+        margin-top: 8px;
+        border-radius: 8px;
+        background: var(--surface-3);
+        animation: pulse 1600ms var(--ease) infinite;
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+
+      .error {
+        margin-top: 16px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: #fbbf24;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .corpus-item { margin-top: 16px; }
+      .corpus-title { font-size: 16px; line-height: 24px; font-weight: 500; }
+      .corpus-body {
+        margin: 4px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--ink-muted);
+        text-wrap: pretty;
+      }
+
+      footer {
+        margin-top: 48px;
+        padding-top: 24px;
+        border-top: 1px solid var(--line);
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--ink-muted);
+      }
+
+      footer a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; animation: none !important; }
+      }
     </style>
   </head>
   <body>
     <main>
-      <div><span class="pill">Hybrid retrieval</span><span class="pill">RRF</span><span class="pill">Offline evals</span></div>
-      <h1>RAG that can say “I don’t know.”</h1>
-      <p>Deterministic reference for ingestion, hybrid search, citations, abstention, tests, and evaluation.</p>
-      <section>
-        <label for="text">Document</label>
-        <textarea id="text" rows="5">Enterprise backups are encrypted and retained for 30 days. Restore tests run every quarter.</textarea>
-        <button id="ingest">Ingest</button>
-        <label for="question">Question</label>
+      <div class="eyebrow">
+        <span class="pill">Hybrid retrieval</span>
+        <span class="pill">Reciprocal rank fusion</span>
+        <span class="pill">Offline evals</span>
+      </div>
+
+      <h1>RAG that can say I do not know</h1>
+      <p class="lede">
+        Ask this corpus something it covers and you get an answer with citations and scores. Ask it
+        something it does not cover and it abstains instead of inventing one. That second behaviour
+        is the whole point.
+      </p>
+
+      <section aria-labelledby="ask-title">
+        <h2 id="ask-title">Ask the corpus</h2>
+        <p class="hint">
+          The last question is deliberately outside the corpus. Try it and watch the answer refuse.
+        </p>
+
+        <div class="questions" id="questions"></div>
+
+        <label for="question">Or write your own</label>
         <input id="question" value="How long are enterprise backups retained?" />
-        <button id="query">Query</button>
-        <pre id="output">Run the API locally, then test retrieval here.</pre>
+        <button class="primary" id="ask" type="button">Ask</button>
+
+        <div id="result" aria-live="polite"></div>
       </section>
+
+      <section aria-labelledby="corpus-title">
+        <h2 id="corpus-title">What it is allowed to read</h2>
+        <p class="hint">
+          Three short handbooks, seeded on every instance so the demo stays deterministic.
+        </p>
+        <div id="corpus"></div>
+      </section>
+
+      <footer>
+        <a href="https://github.com/huseyinkaplandev/production-rag-evals">Read the source</a>
+        &middot;
+        <a href="https://huseyinkaplan.dev">Huseyin Kaplan</a>
+      </footer>
     </main>
+
     <script>
-      const output = document.querySelector("#output");
-      document.querySelector("#ingest").onclick = async () => {
-        const response = await fetch("/documents", {
-          method: "POST", headers: {"content-type": "application/json"},
-          body: JSON.stringify({id: "demo", title: "Demo handbook", text: document.querySelector("#text").value})
+      const PRESETS = [
+        { text: "How long are enterprise backups retained?", abstain: false },
+        { text: "Who approves production database access?", abstain: false },
+        { text: "When is a postmortem due after a Sev-1?", abstain: false },
+        { text: "How many vacation days do interns get?", abstain: true },
+      ];
+
+      const questionsEl = document.querySelector("#questions");
+      const inputEl = document.querySelector("#question");
+      const askEl = document.querySelector("#ask");
+      const resultEl = document.querySelector("#result");
+      const corpusEl = document.querySelector("#corpus");
+
+      PRESETS.forEach((preset) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.dataset.abstain = String(preset.abstain);
+        chip.textContent = preset.abstain ? preset.text + " (not in corpus)" : preset.text;
+        chip.addEventListener("click", () => {
+          inputEl.value = preset.text;
+          ask();
         });
-        output.textContent = JSON.stringify(await response.json(), null, 2);
-      };
-      document.querySelector("#query").onclick = async () => {
-        const response = await fetch("/query", {
-          method: "POST", headers: {"content-type": "application/json"},
-          body: JSON.stringify({question: document.querySelector("#question").value, top_k: 3})
+        questionsEl.appendChild(chip);
+      });
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (character) => {
+          return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          }[character];
         });
-        output.textContent = JSON.stringify(await response.json(), null, 2);
-      };
+      }
+
+      function renderLoading() {
+        resultEl.innerHTML =
+          '<div class="skeleton" style="width:40%"></div>' +
+          '<div class="skeleton"></div>' +
+          '<div class="skeleton" style="width:80%"></div>';
+      }
+
+      function renderResult(data) {
+        const grounded = data.grounded === true;
+        const citations = (data.citations || [])
+          .map(
+            (citation) =>
+              '<li class="citation"><div class="citation-head"><span>' +
+              escapeHtml(citation.title) +
+              '</span><span class="citation-score">score ' +
+              Number(citation.score).toFixed(4) +
+              '</span></div><p class="citation-text">' +
+              escapeHtml(citation.excerpt) +
+              "</p></li>",
+          )
+          .join("");
+
+        resultEl.innerHTML =
+          '<div class="verdict"><span class="dot ' +
+          (grounded ? "grounded" : "abstained") +
+          '"></span>' +
+          (grounded ? "grounded answer" : "abstained, nothing in the corpus supports this") +
+          "</div>" +
+          '<p class="answer">' +
+          escapeHtml(data.answer) +
+          "</p>" +
+          (citations
+            ? '<ul style="list-style:none;padding:0;margin:16px 0 0">' + citations + "</ul>"
+            : "");
+      }
+
+      async function ask() {
+        const question = inputEl.value.trim();
+        if (!question) return;
+
+        askEl.disabled = true;
+        renderLoading();
+
+        try {
+          const response = await fetch("/query", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ question, top_k: 3 }),
+          });
+          if (!response.ok) throw new Error("Request failed with " + response.status);
+          renderResult(await response.json());
+        } catch (error) {
+          resultEl.innerHTML = '<p class="error">The query did not run. Please try again.</p>';
+        } finally {
+          askEl.disabled = false;
+        }
+      }
+
+      askEl.addEventListener("click", ask);
+      inputEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") ask();
+      });
+
+      fetch("/corpus")
+        .then((response) => response.json())
+        .then((data) => {
+          corpusEl.innerHTML = (data.documents || [])
+            .map(
+              (item) =>
+                '<div class="corpus-item"><div class="corpus-title">' +
+                escapeHtml(item.title) +
+                '</div><p class="corpus-body">' +
+                escapeHtml(item.text) +
+                "</p></div>",
+            )
+            .join("");
+        })
+        .catch(() => {
+          corpusEl.innerHTML = '<p class="error">The corpus did not load.</p>';
+        });
+
+      ask();
     </script>
   </body>
 </html>
-

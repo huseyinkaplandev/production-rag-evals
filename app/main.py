@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from app.models import DocumentIn, QueryIn, QueryOut
+from app.seed import SEED_DOCUMENTS, seed
 from app.service import RagService
 
 app = FastAPI(
@@ -12,6 +13,7 @@ app = FastAPI(
     description="Hybrid retrieval, grounded answers, citations, and offline evaluation.",
 )
 service = RagService()
+seed(service)
 
 
 @app.get("/", include_in_schema=False)
@@ -22,6 +24,12 @@ def demo() -> FileResponse:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/corpus")
+def corpus() -> dict[str, list[dict[str, str]]]:
+    """What the hosted demo is allowed to answer from."""
+    return {"documents": SEED_DOCUMENTS}
 
 
 @app.post("/documents", status_code=201)
