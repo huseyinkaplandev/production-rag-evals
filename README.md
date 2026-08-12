@@ -29,14 +29,14 @@ flowchart LR
     C --> L[Lexical index]
     E --> V[Vector ranking]
     L --> K[Keyword ranking]
-    V --> R[Reciprocal Rank Fusion]
+    V --> R["Reciprocal Rank Fusion"]
     K --> R
     Q[Question] --> V
     Q --> K
     R --> G[Grounding gate]
-    G --> A[Answer + citations]
+    G --> A["Answer + citations"]
     G --> X[Abstain]
-    T[Eval dataset] --> M[Hit@3 + MRR]
+    T[Eval dataset] --> M["Hit@3 + MRR"]
     R --> M
 ```
 
