@@ -10,6 +10,12 @@ def test_health() -> None:
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_og_image_is_served() -> None:
+    response = client.get("/og.jpg")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+
+
 def test_ingest_and_query_returns_citation() -> None:
     service.retriever._chunks = []
     response = client.post(

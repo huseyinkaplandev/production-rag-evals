@@ -21,6 +21,11 @@ def demo() -> FileResponse:
     return FileResponse(Path(__file__).parents[1] / "demo" / "index.html")
 
 
+@app.get("/og.jpg", include_in_schema=False)
+def og_image() -> FileResponse:
+    return FileResponse(Path(__file__).parents[1] / "demo" / "og.jpg", media_type="image/jpeg")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
